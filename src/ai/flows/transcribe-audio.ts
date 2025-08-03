@@ -40,8 +40,8 @@ const transcribeAudioPrompt = ai.definePrompt({
     output: {schema: TranscribeAudioOutputSchema},
     prompt: `
         You are an expert transcriptionist. Transcribe the following audio file.
-        {{#if fileLanguage}}{{#if (eq fileLanguage "Auto-detect")}}{{else}}The audio is in {{fileLanguage}}.{{/if}}{{/if}}
-        {{#if transcriptLanguage}}{{#if (eq transcriptLanguage "Auto-detect")}}{{else}}The transcript should be in {{transcriptLanguage}}.{{/if}}{{/if}}
+        {{#if fileLanguage}}The audio is in {{fileLanguage}}.{{/if}}
+        {{#if transcriptLanguage}}The transcript should be in {{transcriptLanguage}}.{{/if}}
 
         Audio file: {{media url=audioDataUri}}
     `,
@@ -55,9 +55,18 @@ const transcribeAudioFlow = ai.defineFlow(
   },
   async input => {
     // For this to work, you need a model that supports audio transcription, like gemini-1.5-flash
+    
+    const promptParams = {...input};
+    if (promptParams.fileLanguage === 'Auto-detect') {
+      promptParams.fileLanguage = undefined;
+    }
+    if (promptParams.transcriptLanguage === 'Auto-detect') {
+      promptParams.transcriptLanguage = undefined;
+    }
+
     const {output} = await ai.generate({
         model: 'gemini-1.5-flash',
-        prompt: await transcribeAudioPrompt.render(input),
+        prompt: await transcribeAudioPrompt.render(promptParams),
         output: {
             schema: TranscribeAudioOutputSchema
         }
