@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Download, Image as ImageIcon, Loader2, Sparkles, TextQuote, ClipboardPaste, Upload, Link as LinkIcon, File as FileIcon, Play, FileText } from 'lucide-react';
+import { Download, Image as ImageIcon, Loader2, Sparkles, TextQuote, ClipboardPaste, Upload, Link as LinkIcon, File as FileIcon, Play, FileText, Languages } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -16,6 +16,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Progress } from '../ui/progress';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+
+const languages = [
+  'Auto-detect', 'English', 'Spanish', 'French', 'German', 'Portuguese', 
+  'Italian', 'Dutch', 'Russian', 'Chinese', 'Japanese', 'Korean'
+];
 
 export default function TranscriptionEditor() {
   const [rawTranscript, setRawTranscript] = useState('');
@@ -25,6 +31,9 @@ export default function TranscriptionEditor() {
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [transcriptionProgress, setTranscriptionProgress] = useState(0);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileLanguage, setFileLanguage] = useState('Auto-detect');
+  const [transcriptLanguage, setTranscriptLanguage] = useState('Auto-detect');
+
   const { toast } = useToast();
   const outputRef = useRef<HTMLDivElement>(null);
   
@@ -60,7 +69,7 @@ export default function TranscriptionEditor() {
         if (prev >= 100) {
           clearInterval(interval);
           setIsTranscribing(false);
-          const mockTranscript = `This is a simulated transcript for the file: ${selectedFile.name}.\n\nIn a real application, the actual audio-to-text conversion would appear here. This allows you to test the 'Improve Quality' and 'Summarize' features.`;
+          const mockTranscript = `This is a simulated transcript for the file: ${selectedFile.name}.\n\nInput Language: ${fileLanguage}\nOutput Language: ${transcriptLanguage}\n\nIn a real application, the actual audio-to-text conversion would appear here. This allows you to test the 'Improve Quality' and 'Summarize' features.`;
           setRawTranscript(mockTranscript);
           setProcessedTranscript('Transcription complete! Ready to improve or summarize.');
           return 100;
@@ -246,6 +255,31 @@ export default function TranscriptionEditor() {
                 </TabsContent>
               </Tabs>
               
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>File Language</Label>
+                  <Select value={fileLanguage} onValueChange={setFileLanguage}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select language" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {languages.map(lang => <SelectItem key={lang} value={lang}>{lang}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Transcript Language</Label>
+                   <Select value={transcriptLanguage} onValueChange={setTranscriptLanguage}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select language" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {languages.map(lang => <SelectItem key={lang} value={lang}>{lang}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
               <Textarea
                 placeholder="Optional: Provide additional instructions for refinement (e.g., 'remove filler words', 'correct speaker names')."
                 value={additionalInstructions}
