@@ -7,10 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Download, Image as ImageIcon, Loader2, Sparkles, TextQuote } from 'lucide-react';
+import { Download, Image as ImageIcon, Loader2, Sparkles, TextQuote, ClipboardPaste, Upload, Link as LinkIcon } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
 
 export default function TranscriptionEditor() {
   const [rawTranscript, setRawTranscript] = useState('');
@@ -126,13 +129,46 @@ export default function TranscriptionEditor() {
           </CardHeader>
           <CardContent className="grid gap-8 md:grid-cols-2">
             <div className="space-y-4">
-              <h3 className="text-xl font-semibold">Your Transcript</h3>
-              <Textarea
-                placeholder="Paste your raw transcript here..."
-                value={rawTranscript}
-                onChange={(e) => setRawTranscript(e.target.value)}
-                className="min-h-[300px] text-base"
-              />
+              <h3 className="text-xl font-semibold">Your Content</h3>
+              <Tabs defaultValue="paste" className="w-full">
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="paste"><ClipboardPaste className="mr-2 h-4 w-4"/> Paste Text</TabsTrigger>
+                  <TabsTrigger value="upload"><Upload className="mr-2 h-4 w-4"/> Upload</TabsTrigger>
+                  <TabsTrigger value="link"><LinkIcon className="mr-2 h-4 w-4"/> Link</TabsTrigger>
+                </TabsList>
+                <TabsContent value="paste">
+                   <Textarea
+                    placeholder="Paste your raw transcript here..."
+                    value={rawTranscript}
+                    onChange={(e) => setRawTranscript(e.target.value)}
+                    className="min-h-[240px] text-base mt-4"
+                  />
+                </TabsContent>
+                <TabsContent value="upload">
+                  <div className="mt-4 flex justify-center items-center h-[240px] border-2 border-dashed border-muted-foreground/50 rounded-lg">
+                    <div className="text-center">
+                      <Upload className="mx-auto h-10 w-10 text-muted-foreground"/>
+                      <Label htmlFor="file-upload" className="mt-2 text-sm text-muted-foreground font-semibold cursor-pointer">
+                        Click to upload an audio or video file
+                      </Label>
+                      <Input id="file-upload" type="file" className="sr-only" accept="audio/*,video/*" />
+                      <p className="text-xs text-muted-foreground/80 mt-1">Note: This feature is for demonstration only.</p>
+                    </div>
+                  </div>
+                </TabsContent>
+                <TabsContent value="link">
+                   <div className="mt-4 space-y-4 h-[240px] flex flex-col justify-center">
+                    <div className="space-y-2">
+                      <Label htmlFor="link">Direct Link</Label>
+                      <Input id="link" placeholder="https://www.youtube.com/watch?v=..." />
+                    </div>
+                     <p className="text-xs text-muted-foreground/80">
+                       Enter a link from YouTube, Dropbox, etc. Note: This is for demonstration only.
+                     </p>
+                  </div>
+                </TabsContent>
+              </Tabs>
+              
               <Textarea
                 placeholder="Optional: Provide additional instructions for refinement (e.g., 'remove filler words', 'correct speaker names')."
                 value={additionalInstructions}
@@ -162,7 +198,7 @@ export default function TranscriptionEditor() {
                         </Button>
                     </div>
                 </div>
-              <Card className="min-h-[440px] bg-muted/50">
+              <Card className="min-h-[500px] bg-muted/50">
                 <CardContent className="p-4 h-full">
                   {isLoading ? (
                     <div className="space-y-4 p-2">
@@ -188,3 +224,5 @@ export default function TranscriptionEditor() {
     </section>
   );
 }
+
+    
