@@ -10,6 +10,7 @@
  */
 
 import {ai} from '@/ai/genkit';
+import {googleAI} from '@genkit-ai/googleai';
 import {z} from 'genkit';
 
 const TranscribeAudioInputSchema = z.object({
@@ -54,7 +55,7 @@ const transcribeAudioFlow = ai.defineFlow(
     outputSchema: TranscribeAudioOutputSchema,
   },
   async input => {
-    // For this to work, you need a model that supports audio transcription, like gemini-1.5-flash
+    // For this to work, you need a model that supports audio transcription, like gemini-pro
     
     const promptParams = {...input};
     if (promptParams.fileLanguage === 'Auto-detect') {
@@ -65,7 +66,7 @@ const transcribeAudioFlow = ai.defineFlow(
     }
 
     const {output} = await ai.generate({
-        model: 'gemini-1.5-flash',
+        model: googleAI.model('gemini-pro'),
         prompt: await transcribeAudioPrompt.render(promptParams),
         output: {
             schema: TranscribeAudioOutputSchema
