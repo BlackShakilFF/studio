@@ -35,19 +35,6 @@ export async function transcribeAudio(
   return transcribeAudioFlow(input);
 }
 
-const transcribeAudioPrompt = ai.definePrompt({
-    name: 'transcribeAudioPrompt',
-    input: {schema: TranscribeAudioInputSchema},
-    output: {schema: TranscribeAudioOutputSchema},
-    prompt: `
-        You are an expert transcriptionist. Transcribe the following audio file.
-        {{#if fileLanguage}}The audio is in {{fileLanguage}}.{{/if}}
-        {{#if transcriptLanguage}}The transcript should be in {{transcriptLanguage}}.{{/if}}
-
-        Audio file: {{media url=audioDataUri}}
-    `,
-});
-
 const transcribeAudioFlow = ai.defineFlow(
   {
     name: 'transcribeAudioFlow',
@@ -55,17 +42,24 @@ const transcribeAudioFlow = ai.defineFlow(
     outputSchema: TranscribeAudioOutputSchema,
   },
   async input => {
-    const promptParams = {...input};
-    if (promptParams.fileLanguage === 'Auto-detect') {
-      promptParams.fileLanguage = undefined;
-    }
-    if (promptParams.transcriptLanguage === 'Auto-detect') {
-      promptParams.transcriptLanguage = undefined;
-    }
+    let prompt = `You are an expert transcriptionist. Transcribe the following audio file.`;
 
+    const fileLang = input.fileLanguage && input.fileLanguage !== 'Auto-detect' ? input.fileLanguage : null;
+    const transcriptLang = input.transcriptLanguage && input.transcriptLanguage !== 'Auto-detect' ? input.transcriptLanguage : null;
+
+    if (fileLang) {
+      prompt += ` The audio is in ${fileLang}.`;
+    }
+    if (transcriptLang) {
+      prompt += ` The transcript should be in ${transcriptLang}.`;
+    }
+    
     const {output} = await ai.generate({
-        model: googleAI.model('gemini-1.5-flash-latest'),
-        prompt: await transcribeAudioPrompt.render(promptParams),
+        model: googleAI.model('gemini-pro'),
+        prompt: [
+            {text: prompt},
+            {media: {url: input.audioDataUri}}
+        ],
         output: {
             schema: TranscribeAudioOutputSchema
         }
