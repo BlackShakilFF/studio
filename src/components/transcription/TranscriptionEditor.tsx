@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Download, Image as ImageIcon, Loader2, Sparkles, TextQuote, ClipboardPaste, Upload, Link as LinkIcon } from 'lucide-react';
+import { Download, Image as ImageIcon, Loader2, Sparkles, TextQuote, ClipboardPaste, Upload, Link as LinkIcon, File as FileIcon, Play } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -20,6 +20,7 @@ export default function TranscriptionEditor() {
   const [additionalInstructions, setAdditionalInstructions] = useState('');
   const [processedTranscript, setProcessedTranscript] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const { toast } = useToast();
   const outputRef = useRef<HTMLDivElement>(null);
   
@@ -33,6 +34,24 @@ export default function TranscriptionEditor() {
   useEffect(() => {
     localStorage.setItem('rawTranscript', rawTranscript);
   }, [rawTranscript]);
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setSelectedFile(file);
+      // For demonstration, we can put the file name into the transcript area.
+      // In a real app, you would upload and process this file.
+      setRawTranscript(`File selected: ${file.name}`);
+    }
+  };
+  
+  const handleStartTranscription = () => {
+    toast({
+        title: "Transcription Started",
+        description: `Processing ${selectedFile?.name}. This is a demo and no actual transcription will occur.`,
+    });
+    // Here you would typically start the transcription process
+  };
 
   const handleImprove = async () => {
     if (!rawTranscript.trim()) {
@@ -145,15 +164,26 @@ export default function TranscriptionEditor() {
                   />
                 </TabsContent>
                 <TabsContent value="upload">
-                  <div className="mt-4 flex justify-center items-center h-[240px] border-2 border-dashed border-muted-foreground/50 rounded-lg">
-                    <div className="text-center">
-                      <Upload className="mx-auto h-10 w-10 text-muted-foreground"/>
-                      <Label htmlFor="file-upload" className="mt-2 text-sm text-muted-foreground font-semibold cursor-pointer">
-                        Click to upload an audio or video file
-                      </Label>
-                      <Input id="file-upload" type="file" className="sr-only" accept="audio/*,video/*" />
-                      <p className="text-xs text-muted-foreground/80 mt-1">Note: This feature is for demonstration only.</p>
-                    </div>
+                  <div className="mt-4 flex flex-col justify-center items-center h-[240px] border-2 border-dashed border-muted-foreground/50 rounded-lg">
+                    {selectedFile ? (
+                        <div className="text-center space-y-4">
+                            <FileIcon className="mx-auto h-10 w-10 text-primary"/>
+                            <p className="font-semibold text-foreground">{selectedFile.name}</p>
+                            <Button onClick={handleStartTranscription}>
+                                <Play className="mr-2 h-4 w-4" />
+                                Start Transcribing
+                            </Button>
+                        </div>
+                    ) : (
+                        <div className="text-center">
+                            <Upload className="mx-auto h-10 w-10 text-muted-foreground"/>
+                            <Label htmlFor="file-upload" className="mt-2 text-sm text-muted-foreground font-semibold cursor-pointer">
+                                Click to upload an audio or video file
+                            </Label>
+                            <Input id="file-upload" type="file" className="sr-only" accept="audio/*,video/*" onChange={handleFileChange} />
+                            <p className="text-xs text-muted-foreground/80 mt-1">Note: This feature is for demonstration only.</p>
+                        </div>
+                    )}
                   </div>
                 </TabsContent>
                 <TabsContent value="link">
@@ -224,5 +254,3 @@ export default function TranscriptionEditor() {
     </section>
   );
 }
-
-    
