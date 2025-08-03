@@ -44,7 +44,9 @@ export default function TranscriptionEditor() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('rawTranscript', rawTranscript);
+    if (rawTranscript) {
+      localStorage.setItem('rawTranscript', rawTranscript);
+    }
   }, [rawTranscript]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -75,7 +77,7 @@ export default function TranscriptionEditor() {
             transcriptLanguage
           });
           setRawTranscript(result.transcript);
-          setProcessedTranscript(`Transcription complete! You can now improve or summarize the result.`);
+          setProcessedTranscript('');
         } catch (error) {
           console.error(error);
           toast({
@@ -138,10 +140,11 @@ export default function TranscriptionEditor() {
   };
 
   const handleSummarize = async () => {
-    if (!rawTranscript.trim()) {
+    const transcriptToSummarize = processedTranscript || rawTranscript;
+    if (!transcriptToSummarize.trim()) {
         toast({
             title: 'Input required',
-            description: 'Please enter a transcript to summarize.',
+            description: 'Please enter or generate a transcript to summarize.',
             variant: 'destructive',
         });
         return;
@@ -149,9 +152,9 @@ export default function TranscriptionEditor() {
     setIsLoading(true);
     setProcessedTranscript('');
     try {
-      const result = await summarizeTranscript({ transcript: rawTranscript });
+      const result = await summarizeTranscript({ transcript: transcriptToSummarize });
       setProcessedTranscript(result.summary);
-    } catch (error) {
+    } catch (error)      {
       console.error(error);
       toast({
         title: 'An error occurred',
@@ -164,13 +167,12 @@ export default function TranscriptionEditor() {
   };
   
   const handleDownloadPdf = () => {
-    if (!outputRef.current) {
+    const contentToDownload = processedTranscript || rawTranscript;
+    if (!outputRef.current || !contentToDownload) {
         toast({ title: "Nothing to download", variant: "destructive" });
         return;
     }
 
-    const contentToDownload = processedTranscript || rawTranscript;
-    
     const doc = new jsPDF();
     doc.setFont('Inter', 'normal');
     const splitText = doc.splitTextToSize(contentToDownload, 180);
@@ -179,7 +181,7 @@ export default function TranscriptionEditor() {
   };
 
   const handleDownloadImage = () => {
-    if (!outputRef.current) {
+    if (!outputRef.current || (!processedTranscript && !rawTranscript)) {
         toast({ title: "Nothing to download", variant: "destructive" });
         return;
     }
@@ -193,11 +195,12 @@ export default function TranscriptionEditor() {
   };
 
   const handleDownloadTxt = () => {
-    if (!outputRef.current) {
+    const contentToDownload = processedTranscript || rawTranscript;
+    if (!outputRef.current || !contentToDownload) {
       toast({ title: 'Nothing to download', variant: 'destructive' });
       return;
     }
-    const contentToDownload = processedTranscript || rawTranscript;
+
     const blob = new Blob([contentToDownload], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
