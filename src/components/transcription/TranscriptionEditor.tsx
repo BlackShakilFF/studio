@@ -4,18 +4,18 @@
 import { useState, useEffect, useRef } from 'react';
 import { improveTranscriptQuality } from '@/ai/flows/improve-transcript-quality';
 import { summarizeTranscript } from '@/ai/flows/summarize-transcript';
+import { transcribeAudio } from '@/ai/flows/transcribe-audio';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Download, Image as ImageIcon, Loader2, Sparkles, TextQuote, ClipboardPaste, Upload, Link as LinkIcon, File as FileIcon, Play, FileText, Languages } from 'lucide-react';
+import { Download, Image as ImageIcon, Loader2, Sparkles, TextQuote, ClipboardPaste, Upload, Link as LinkIcon, File as FileIcon, Play, FileText } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { Progress } from '../ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 const languages = [
@@ -29,7 +29,6 @@ export default function TranscriptionEditor() {
   const [processedTranscript, setProcessedTranscript] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const [transcriptionProgress, setTranscriptionProgress] = useState(0);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileLanguage, setFileLanguage] = useState('Auto-detect');
   const [transcriptLanguage, setTranscriptLanguage] = useState('Auto-detect');
@@ -57,32 +56,57 @@ export default function TranscriptionEditor() {
     }
   };
   
-  const handleStartTranscription = () => {
+  const handleStartTranscription = async () => {
     if (!selectedFile) return;
 
     setIsTranscribing(true);
-    setTranscriptionProgress(0);
+    setRawTranscript('');
     setProcessedTranscript('');
 
-    const interval = setInterval(() => {
-      setTranscriptionProgress(prev => {
-        if (prev >= 100) {
-          clearInterval(interval);
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(selectedFile);
+      reader.onload = async () => {
+        const audioDataUri = reader.result as string;
+        try {
+          const result = await transcribeAudio({
+            audioDataUri,
+            fileLanguage,
+            transcriptLanguage
+          });
+          setRawTranscript(result.transcript);
+          setProcessedTranscript(`Transcription complete! You can now improve or summarize the result.`);
+        } catch (error) {
+          console.error(error);
+          toast({
+            title: 'An error occurred during transcription',
+            description: 'Failed to transcribe audio. Please try again.',
+            variant: 'destructive',
+          });
+        } finally {
           setIsTranscribing(false);
-          const mockTranscript = `This is a simulated transcript for the file: ${selectedFile.name}.\n\nInput Language: ${fileLanguage}\nOutput Language: ${transcriptLanguage}\n\nIn a real application, the actual audio-to-text conversion would appear here. This allows you to test the 'Improve Quality' and 'Summarize' features.`;
-          setRawTranscript(mockTranscript);
-          setProcessedTranscript('Transcription complete! Ready to improve or summarize.');
-          return 100;
         }
-        return prev + 10;
+      };
+      reader.onerror = (error) => {
+        console.error("FileReader error:", error);
+        toast({
+          title: 'File Read Error',
+          description: 'Could not read the selected file.',
+          variant: 'destructive',
+        });
+        setIsTranscribing(false);
+      }
+    } catch (e) {
+      console.error(e);
+      toast({
+        title: 'Error',
+        description: 'An unexpected error occurred.',
+        variant: 'destructive',
       });
-    }, 500);
-
-    toast({
-        title: "Transcription Started",
-        description: `Processing ${selectedFile?.name}. This is a demo.`,
-    });
+      setIsTranscribing(false);
+    }
   };
+
 
   const handleImprove = async () => {
     if (!rawTranscript.trim()) {
@@ -140,27 +164,26 @@ export default function TranscriptionEditor() {
   };
   
   const handleDownloadPdf = () => {
-    if (!processedTranscript || !outputRef.current) {
+    if (!outputRef.current) {
         toast({ title: "Nothing to download", variant: "destructive" });
         return;
     }
 
-    const doc = new jsPDF();
-    const element = outputRef.current;
+    const contentToDownload = processedTranscript || rawTranscript;
     
+    const doc = new jsPDF();
     doc.setFont('Inter', 'normal');
-    const text = element.innerText;
-    const splitText = doc.splitTextToSize(text, 180);
+    const splitText = doc.splitTextToSize(contentToDownload, 180);
     doc.text(splitText, 15, 20);
     doc.save('transcript.pdf');
   };
 
   const handleDownloadImage = () => {
-    if (!processedTranscript || !outputRef.current) {
+    if (!outputRef.current) {
         toast({ title: "Nothing to download", variant: "destructive" });
         return;
     }
-
+    
     html2canvas(outputRef.current, { backgroundColor: '#ffffff' }).then((canvas) => {
         const link = document.createElement('a');
         link.href = canvas.toDataURL('image/png');
@@ -170,12 +193,12 @@ export default function TranscriptionEditor() {
   };
 
   const handleDownloadTxt = () => {
-    if (!processedTranscript || !outputRef.current) {
+    if (!outputRef.current) {
       toast({ title: 'Nothing to download', variant: 'destructive' });
       return;
     }
-    const text = outputRef.current.innerText;
-    const blob = new Blob([text], { type: 'text/plain' });
+    const contentToDownload = processedTranscript || rawTranscript;
+    const blob = new Blob([contentToDownload], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -185,6 +208,8 @@ export default function TranscriptionEditor() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
+
+  const resultText = processedTranscript || (rawTranscript ? "Raw transcript is ready. Improve or summarize it." : "Your processed transcript will appear here...");
 
 
   return (
@@ -209,7 +234,7 @@ export default function TranscriptionEditor() {
                     value={rawTranscript}
                     onChange={(e) => setRawTranscript(e.target.value)}
                     className="min-h-[240px] text-base mt-4"
-                    disabled={isTranscribing}
+                    disabled={isTranscribing || isLoading}
                   />
                 </TabsContent>
                 <TabsContent value="upload">
@@ -219,12 +244,12 @@ export default function TranscriptionEditor() {
                             <FileIcon className="mx-auto h-10 w-10 text-primary"/>
                             <p className="font-semibold text-foreground">{selectedFile.name}</p>
                              {isTranscribing ? (
-                                <div className='w-48 space-y-2'>
-                                    <Progress value={transcriptionProgress} className='h-2' />
-                                    <p className='text-sm text-muted-foreground'>{transcriptionProgress}% complete</p>
+                                <div className='w-48 space-y-2 flex flex-col items-center'>
+                                    <Loader2 className="h-6 w-6 animate-spin" />
+                                    <p className='text-sm text-muted-foreground'>Transcribing...</p>
                                 </div>
                             ) : (
-                                <Button onClick={handleStartTranscription}>
+                                <Button onClick={handleStartTranscription} disabled={isTranscribing || isLoading}>
                                     <Play className="mr-2 h-4 w-4" />
                                     Start Transcribing
                                 </Button>
@@ -237,7 +262,7 @@ export default function TranscriptionEditor() {
                                 Click to upload an audio or video file
                             </Label>
                             <Input id="file-upload" type="file" className="sr-only" accept="audio/*,video/*" onChange={handleFileChange} />
-                            <p className="text-xs text-muted-foreground/80 mt-1">Note: This feature is for demonstration only.</p>
+                            <p className="text-xs text-muted-foreground/80 mt-1">Max file size: 25MB.</p>
                         </div>
                     )}
                   </div>
@@ -246,7 +271,7 @@ export default function TranscriptionEditor() {
                    <div className="mt-4 space-y-4 h-[240px] flex flex-col justify-center">
                     <div className="space-y-2">
                       <Label htmlFor="link">Direct Link</Label>
-                      <Input id="link" placeholder="https://www.youtube.com/watch?v=..." disabled={isTranscribing}/>
+                      <Input id="link" placeholder="https://www.youtube.com/watch?v=..." disabled={isTranscribing || isLoading}/>
                     </div>
                      <p className="text-xs text-muted-foreground/80">
                        Enter a link from YouTube, Dropbox, etc. Note: This is for demonstration only.
@@ -258,7 +283,7 @@ export default function TranscriptionEditor() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>File Language</Label>
-                  <Select value={fileLanguage} onValueChange={setFileLanguage}>
+                  <Select value={fileLanguage} onValueChange={setFileLanguage} disabled={isTranscribing || isLoading}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select language" />
                     </SelectTrigger>
@@ -269,7 +294,7 @@ export default function TranscriptionEditor() {
                 </div>
                 <div className="space-y-2">
                   <Label>Transcript Language</Label>
-                   <Select value={transcriptLanguage} onValueChange={setTranscriptLanguage}>
+                   <Select value={transcriptLanguage} onValueChange={setTranscriptLanguage} disabled={isTranscribing || isLoading}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select language" />
                     </SelectTrigger>
@@ -285,15 +310,15 @@ export default function TranscriptionEditor() {
                 value={additionalInstructions}
                 onChange={(e) => setAdditionalInstructions(e.target.value)}
                 className="h-24 text-base"
-                disabled={isTranscribing}
+                disabled={isTranscribing || isLoading}
               />
               <div className="flex flex-col sm:flex-row gap-4">
-                <Button onClick={handleImprove} disabled={isLoading || isTranscribing} className="w-full">
-                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                <Button onClick={handleImprove} disabled={isLoading || isTranscribing || !rawTranscript} className="w-full">
+                  {isLoading && !isTranscribing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                   Improve Quality
                 </Button>
-                <Button onClick={handleSummarize} disabled={isLoading || isTranscribing} variant="secondary" className="w-full">
-                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TextQuote className="mr-2 h-4 w-4" />}
+                <Button onClick={handleSummarize} disabled={isLoading || isTranscribing || !rawTranscript} variant="secondary" className="w-full">
+                  {isLoading && !isTranscribing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TextQuote className="mr-2 h-4 w-4" />}
                   Summarize
                 </Button>
               </div>
@@ -302,20 +327,20 @@ export default function TranscriptionEditor() {
                 <div className="flex justify-between items-center">
                     <h3 className="text-xl font-semibold">AI-Powered Result</h3>
                     <div className="flex gap-2">
-                        <Button variant="outline" size="icon" onClick={handleDownloadTxt} disabled={!processedTranscript || isLoading} aria-label="Download as TXT">
+                        <Button variant="outline" size="icon" onClick={handleDownloadTxt} disabled={isLoading || isTranscribing || (!processedTranscript && !rawTranscript)} aria-label="Download as TXT">
                             <FileText className="h-4 w-4" />
                         </Button>
-                        <Button variant="outline" size="icon" onClick={handleDownloadPdf} disabled={!processedTranscript || isLoading} aria-label="Download as PDF">
+                        <Button variant="outline" size="icon" onClick={handleDownloadPdf} disabled={isLoading || isTranscribing || (!processedTranscript && !rawTranscript)} aria-label="Download as PDF">
                             <Download className="h-4 w-4" />
                         </Button>
-                        <Button variant="outline" size="icon" onClick={handleDownloadImage} disabled={!processedTranscript || isLoading} aria-label="Download as Image">
+                        <Button variant="outline" size="icon" onClick={handleDownloadImage} disabled={isLoading || isTranscribing || (!processedTranscript && !rawTranscript)} aria-label="Download as Image">
                             <ImageIcon className="h-4 w-4" />
                         </Button>
                     </div>
                 </div>
               <Card className="min-h-[500px] bg-muted/50">
                 <CardContent className="p-4 h-full">
-                  {isLoading ? (
+                  {isLoading || isTranscribing ? (
                     <div className="space-y-4 p-2">
                         <Skeleton className="h-6 w-3/4" />
                         <Skeleton className="h-4 w-full" />
@@ -327,7 +352,7 @@ export default function TranscriptionEditor() {
                     </div>
                   ) : (
                     <div ref={outputRef} className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap p-2 text-base">
-                      {processedTranscript || <p className="text-muted-foreground">Your processed transcript will appear here...</p>}
+                      {processedTranscript || rawTranscript || <p className="text-muted-foreground">{resultText}</p>}
                     </div>
                   )}
                 </CardContent>
