@@ -17,7 +17,7 @@ const TranscribeAudioInputSchema = z.object({
   audioDataUri: z
     .string()
     .describe(
-      "An audio file to be transcribed, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+      "An audio file to be transcribed, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'"
     ),
     fileLanguage: z.string().optional().describe('The language of the audio file.'),
     transcriptLanguage: z.string().optional().describe('The desired language for the transcript.'),
@@ -55,8 +55,6 @@ const transcribeAudioFlow = ai.defineFlow(
     outputSchema: TranscribeAudioOutputSchema,
   },
   async input => {
-    // For this to work, you need a model that supports audio transcription, like gemini-pro
-    
     const promptParams = {...input};
     if (promptParams.fileLanguage === 'Auto-detect') {
       promptParams.fileLanguage = undefined;
@@ -66,7 +64,7 @@ const transcribeAudioFlow = ai.defineFlow(
     }
 
     const {output} = await ai.generate({
-        model: googleAI.model('gemini-pro'),
+        model: googleAI.model('gemini-1.5-flash-latest'),
         prompt: await transcribeAudioPrompt.render(promptParams),
         output: {
             schema: TranscribeAudioOutputSchema
