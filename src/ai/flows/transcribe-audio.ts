@@ -40,8 +40,8 @@ const transcribeAudioPrompt = ai.definePrompt({
     output: {schema: TranscribeAudioOutputSchema},
     prompt: `
         You are an expert transcriptionist. Transcribe the following audio file.
-        {{#if (and fileLanguage (ne fileLanguage "Auto-detect"))}}The audio is in {{fileLanguage}}.{{/if}}
-        {{#if (and transcriptLanguage (ne transcriptLanguage "Auto-detect"))}}The transcript should be in {{transcriptLanguage}}.{{/if}}
+        {{#if fileLanguage}}{{#if (eq fileLanguage "Auto-detect")}}{{else}}The audio is in {{fileLanguage}}.{{/if}}{{/if}}
+        {{#if transcriptLanguage}}{{#if (eq transcriptLanguage "Auto-detect")}}{{else}}The transcript should be in {{transcriptLanguage}}.{{/if}}{{/if}}
 
         Audio file: {{media url=audioDataUri}}
     `,
